@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Texas Reentry Resources | A New Me</title>
+  <title>Nationwide Reentry Resources | A New Me</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; background: #eef2f8; color: #172c48; font: 1rem/1.55 system-ui, sans-serif; }
@@ -28,6 +28,18 @@
     .actions button[aria-pressed="true"] { background: #d7eddf; color: #195234; }
     .saved { margin-top: 1.3rem; }
     a:focus-visible, input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #9a580e; outline-offset: 3px; }
+    .nationwide { background: white; padding: 1.25rem; margin: 1rem 0 1.5rem; border: 1px solid #d6e0ec; border-radius: 12px; }
+    .nationwide h2 { margin-top: 0; }
+    .zip-form { display: grid; grid-template-columns: 1fr 1.25fr auto; align-items: end; gap: .75rem; }
+    .primary { background: #1b3671; color: white; border: 0; border-radius: 6px; padding: .7rem 1rem; min-height: 46px; font: inherit; font-weight: 700; cursor: pointer; }
+    .national-result { margin-top: .85rem; }
+    .national-result:empty { display: none; }
+    .national-result h3 { margin: .65rem 0; }
+    .national-result .primary { display: inline-flex; align-items: center; text-decoration: none; }
+    .national-links { display: flex; flex-wrap: wrap; gap: .6rem; }
+    .note { color: #475e7b; font-size: .9rem; }
+    .regional-heading { border-top: 1px solid #c9d6e5; padding-top: 1rem; }
+    @media (max-width: 680px) { .zip-form { grid-template-columns: 1fr; } .zip-form button { width: 100%; } }
     @media (max-width: 680px) { .filters { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -35,7 +47,7 @@
   <header>
     <div>
       <a href="index.html">A New Me Home</a>
-      <h1>Texas Reentry Resources</h1>
+      <h1>Find Reentry Resources</h1>
     </div>
   </header>
 
@@ -46,10 +58,24 @@
       Contact providers to confirm openings, hours, and eligibility. For immediate danger, <a href="tel:911">call 911</a>.
     </p>
 
+    <section class="nationwide" aria-labelledby="nationalHeading">
+      <h2 id="nationalHeading">Find Help by ZIP Code</h2>
+      <p>Search for resources anywhere in the United States.</p>
+      <form id="zipForm" class="zip-form" novalidate>
+        <label>ZIP code<input id="zip" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="5" placeholder="Enter 5-digit ZIP code" required></label>
+        <label>Type of help<select id="nationalTopic"></select></label>
+        <button class="primary" type="submit">Find Resources</button>
+      </form>
+      <p class="note">Nationwide search opens public resource directories. No account is required by A New Me.</p>
+      <div id="zipStatus" role="status"></div>
+      <div id="nationalResults" class="national-result"></div>
+    </section>
+
+    <h2 class="regional-heading">Browse Texas Resources</h2>
     <div class="filters">
       <label>Area<select id="area"></select></label>
       <label>Type of help<select id="topic"></select></label>
-      <label>Search<input id="query" type="search" placeholder="Try Houston food or Dallas legal"></label>
+      <label>Search Texas listings<input id="query" type="search" placeholder="Try Houston food or Dallas legal"></label>
     </div>
 
     <section class="saved" aria-labelledby="savedHeading">
@@ -332,6 +358,79 @@
       }
     }
 
+    const nationalTopics = {
+      ...topics,
+      recovery: "Mental Health & Recovery",
+      veterans: "Veterans Services",
+      education: "Education & GED"
+    };
+    const nationalDirectory = {
+      shelter: [["HUD Find Shelter", "Find shelter, housing and other local support.", "https://www.hud.gov/findshelter"]],
+      food: [["Feeding America", "Find a local food bank, pantry or meal program by ZIP code.", "https://www.feedingamerica.org/need-help-find-food"]],
+      bills: [["USAGov Benefits Finder", "Explore housing, utilities and financial assistance programs.", "https://www.usa.gov/benefit-finder"],["211 — Housing Expenses", "Find assistance with housing expenses and local referrals.", "https://211.org/get-help/housing-expenses"]],
+      transport: [["Local 211", "Ask about bus passes, transportation and ride assistance.", "https://211.org/about-us/your-local-211"]],
+      health: [["HRSA Find a Health Center", "Search for health centers by ZIP code.", "https://findahealthcenter.hrsa.gov/"]],
+      family: [["USAGov Benefits Finder", "Explore child and family benefits.", "https://www.usa.gov/benefit-finder"]],
+      work: [["CareerOneStop — American Job Centers", "Find free career support, job search and training assistance.", "https://cloudfront.careeronestop.org/LocalHelp/AmericanJobCenters/american-job-centers.aspx"]],
+      reentry: [["Local 211", "Ask for local reentry services, transitional housing and second-chance employment.", "https://211.org/about-us/your-local-211"]],
+      supervision: [["Local 211", "Ask for local reentry and community supervision referrals. Confirm requirements with your assigned officer.", "https://211.org/about-us/your-local-211"]],
+      legal: [["Legal Services Corporation", "Find a civil legal aid organization near you.", "https://www.lsc.gov/about-lsc/what-legal-aid/i-need-legal-help"]],
+      id: [["USAGov", "Find official guidance on replacing vital records and identity documents.", "https://www.usa.gov/replace-vital-documents"]],
+      basic: [["USAGov Benefits Finder", "Find federal and state benefit information.", "https://www.usa.gov/benefit-finder"]],
+      recovery: [["FindTreatment.gov", "Find mental health and substance use treatment facilities.", "https://findtreatment.gov/locator"]],
+      veterans: [["VA Facility Locator", "Find VA medical centers, benefits offices and other locations.", "https://www.va.gov/find-locations/"]],
+      education: [["CareerOneStop", "Explore education, job training and career resources.", "https://www.careeronestop.org/"]]
+    };
+    function externalLink(label, url, cls) {
+      const node = element("a", label, cls);
+      node.href = url;
+      node.target = "_blank";
+      node.rel = "noopener noreferrer";
+      return node;
+    }
+    function renderNationwide(event) {
+      if (event) event.preventDefault();
+      const zip = get("zip").value.trim();
+      const topic = get("nationalTopic").value;
+      const output = get("nationalResults");
+      const status = get("zipStatus");
+      output.replaceChildren();
+      if (!/^\d{5}$/.test(zip) || zip === "00000") {
+        status.textContent = "Enter a valid 5-digit U.S. ZIP code.";
+        get("zip").setAttribute("aria-invalid","true");
+        return;
+      }
+      get("zip").setAttribute("aria-invalid","false");
+      status.textContent = "Directory search for ZIP " + zip + " · " + nationalTopics[topic];
+      const lead = element("article","");
+      lead.append(element("h3","Find local programs near " + zip),
+        element("p","Open Findhelp with your ZIP code already entered, then choose " + (topic === "all" ? "the type of support you need" : nationalTopics[topic]) + ". Results are maintained by the external directory."),
+        externalLink("Search local programs", "https://www.findhelp.org/search_results/" + zip, "primary"));
+      const fallback = element("article","");
+      fallback.append(element("h3","Connect with your local 211"),
+        element("p","Enter ZIP " + zip + " on the official 211 locator, or call 211 for local assistance."),
+        externalLink("Open 211 ZIP locator", "https://211.org/about-us/your-local-211", "primary"));
+      const grid = element("div","","grid"); grid.append(lead, fallback);
+      output.append(grid, element("h3","Additional national directories"));
+      const sources = topic === "all" ? Object.values(nationalDirectory).flat() : nationalDirectory[topic] || [];
+      const seen = new Set();
+      const cards = element("div","","grid");
+      sources.forEach(([name,desc,url]) => {
+        if (seen.has(url)) return; seen.add(url);
+        const card = element("article","");
+        card.append(element("h3",name),element("p",desc),element("p","Use ZIP " + zip + " if the directory requests a location.", "note"),externalLink("Open directory",url,"primary"));
+        cards.append(card);
+      });
+      output.append(cards, element("p","These links are not individual local provider listings. Availability and eligibility depend on each directory and provider.", "note"));
+    }
+    addOptions("nationalTopic", nationalTopics);
+    get("zipForm").addEventListener("submit", renderNationwide);
+    get("nationalTopic").addEventListener("change", () => { if (/^\d{5}$/.test(get("zip").value.trim())) renderNationwide(); });
+    get("zip").addEventListener("input", () => {
+      get("zipStatus").textContent = "";
+      get("nationalResults").replaceChildren();
+      get("zip").setAttribute("aria-invalid","false");
+    });
     addOptions("area", areas);
     addOptions("topic", topics);
     get("area").addEventListener("change", render);
